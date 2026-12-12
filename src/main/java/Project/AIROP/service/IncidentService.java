@@ -7,8 +7,13 @@ import Project.AIROP.dto.IncidentResponse;
 import Project.AIROP.entity.Incident;
 import Project.AIROP.repository.IncidentRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import Project.AIROP.exception.IncidentNotFoundException;
+
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 @Service
@@ -16,6 +21,8 @@ import java.util.UUID;
 public class IncidentService {
 
     private final  IncidentRepository incidentRepository;
+
+    @CacheEvict(cacheNames = "incident-list", allEntries = true)
     public IncidentResponse createIncident(IncidentRequest request){
         Incident incident= new Incident();
         incident.setTitle(request.getTitle());
@@ -28,6 +35,7 @@ public class IncidentService {
         return toResponse(savedIncident);
     }
 
+    @Cacheable(cacheNames = "incidents",key="#id")
     public IncidentResponse getIncidentById(UUID id) {
 
         Incident incident = findIncidentOrThrow(id);
@@ -35,14 +43,20 @@ public class IncidentService {
         return toResponse(incident);
     }
 
+    @Cacheable(cacheNames = "incident-list", key = "'all'")
     public List<IncidentResponse> getAllIncidents() {
-
-        return incidentRepository.findAll()
-                .stream()
-                .map(this::toResponse)
-                .toList();
+        return new ArrayList<>(
+                incidentRepository.findAll()
+                        .stream()
+                        .map(this::toResponse)
+                        .toList()
+        );
     }
 
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "incidents", key = "#id"),
+            @CacheEvict(cacheNames = "incident-list", allEntries = true)
+    })
     public IncidentResponse updateIncident(
             UUID id,
             IncidentRequest request) {
@@ -65,6 +79,10 @@ public class IncidentService {
         return toResponse(updatedIncident);
     }
 
+    @Caching(evict = {
+            @CacheEvict(cacheNames = "incidents", key = "#id"),
+            @CacheEvict(cacheNames = "incident-list", allEntries = true)
+    })
     public void deleteIncident(UUID id) {
 
         Incident existingIncident = findIncidentOrThrow(id);

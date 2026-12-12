@@ -9,6 +9,8 @@ import Project.AIROP.repository.AlertRepository;
 import Project.AIROP.repository.OutboxEventRepository;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -30,6 +32,7 @@ public class AlertService {
     private final ObjectMapper objectMapper;
 
     @Transactional
+    @CacheEvict(cacheNames = "alert-list", allEntries = true)
     public AlertResponse createAlert(AlertRequest request){
         Alert alert= new Alert();
 
@@ -76,10 +79,12 @@ public class AlertService {
 
     }
 
+    @Cacheable(cacheNames = "alert-list", key="'all'")
     public List<AlertResponse> getAllAlerts(){
         return alertRepository.findAll().stream().map(this::toResponse).toList();
     }
 
+    @Cacheable(cacheNames = "alerts", key = "#id")
     public AlertResponse getAlertById(UUID id){
         Alert alert = alertRepository.findById(id).orElseThrow(()-> new AlertNotFoundException("Alert not found with id: "+ id));
         return toResponse(alert);
